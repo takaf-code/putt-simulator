@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>パットシミュレーター</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      * { box-sizing: border-box; }
+      :root{
+        --bg:#edf3ea;
+        --surface:#ffffff;
+        --surface2:#e2eee0;
+        --ink:#152619;
+        --ink2:#4d6353;
+        --line:#c9dcC5;
+        --line:#c9dcc5;
+        --accent:#177245;
+        --accent-dark:#0f5a34;
+        --accent-soft:#dcefe2;
+        --red:#d92b2b;
+        --amber:#c98400;
+        --blue:#2f7fc4;
+        --chip:#ffffff;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0b130d;
+          --surface:#14231a;
+          --surface2:#1a2d21;
+          --ink:#eaf5ec;
+          --ink2:#a9c2ad;
+          --line:#2a4430;
+          --accent:#43b06e;
+          --accent-dark:#43b06e;
+          --accent-soft:#1d3527;
+          --red:#ff5a4e;
+          --amber:#f0b23e;
+          --blue:#6db3ec;
+          --chip:#14231a;
+          color-scheme: dark;
+        }
+      }
+      html{ -webkit-text-size-adjust:100%; }
+      body{
+        margin:0;
+        background:var(--bg);
+        color:var(--ink);
+        font-family:"Noto Sans JP", "Hiragino Kaku Gothic ProN", system-ui, sans-serif;
+        line-height:1.6;
+      }
+      .wrap{ max-width:1180px; margin:0 auto; padding:20px 16px 48px; }
+      h1{
+        font-size:clamp(26px, 5.2vw, 44px);
+        font-weight:900; line-height:1.25; margin:6px 0 10px; letter-spacing:.01em;
+      }
+      h1 .hl{ color:var(--accent-dark); }
+      .lead{ font-size:clamp(14px,2.4vw,17px); color:var(--ink2); margin:0 0 14px; max-width:46em; }
+      .factchips{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; }
+      .factchips span{
+        background:var(--chip); border:1px solid var(--line); border-radius:999px;
+        padding:7px 14px; font-size:13px; font-weight:700;
+      }
+      .factchips b{ color:var(--accent-dark); font-variant-numeric:tabular-nums; }
+
+      .layout{ display:grid; grid-template-columns:minmax(0,1.05fr) minmax(300px,.95fr); gap:18px; align-items:start; }
+      @media (max-width:860px){ .layout{ grid-template-columns:1fr; } }
+
+      .card{
+        background:var(--surface); border:1px solid var(--line); border-radius:14px;
+        padding:16px;
+      }
+      .card h2{ font-size:17px; font-weight:900; margin:0 0 4px; }
+      .card .sub{ font-size:13px; color:var(--ink2); margin:0 0 12px; }
+
+      /* stage */
+      .stage{ padding:12px; }
+      .stage-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:2px 4px 10px; flex-wrap:wrap; }
+      .stage-head .dist{ font-size:15px; font-weight:700; }
+      .stage-head .dist b{ font-size:22px; font-variant-numeric:tabular-nums; }
+      .stage-head .touravg{ font-size:13px; color:var(--ink2); }
+      .stage-head .touravg b{ color:var(--red); font-size:16px; font-variant-numeric:tabular-nums; }
+      .canvas-wrap{ position:relative; width:100%; }
+      canvas#green{ display:block; width:100%; height:auto; border-radius:10px; }
+      .legend{ display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:var(--ink2); padding:10px 4px 2px; }
+      .legend i{ display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:5px; vertical-align:-1px; }
+      .dot-in{ background:var(--red); } .dot-long{ background:var(--amber); } .dot-short{ background:var(--blue); } .dot-side{ background:#8a9a8e; }
+
+      .actions{ display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; margin-top:12px; }
+      .actions button, .preset-row button, .seg button, .chips button{
+        font:inherit; cursor:pointer; border-radius:10px; border:1px solid var(--line);
+        background:var(--surface2); color:var(--ink); font-weight:700; min-height:48px; padding:8px 10px;
+      }
+      .actions button.primary{ background:var(--accent); border-color:var(--accent); color:#fff; font-size:17px; font-weight:900; }
+      .actions button:disabled{ opacity:.45; cursor:default; }
+      .actions .ghost{ grid-column:1 / -1; min-height:40px; font-size:13px; font-weight:500; background:transparent; }
+
+      /* controls */
+      .ctl{ margin:0 0 16px; }
+      .ctl:last-child{ margin-bottom:2px; }
+      .ctl label{ display:flex; justify-content:space-between; align-items:baseline; font-weight:700; font-size:14.5px; margin-bottom:2px; }
+      .ctl label output{ font-variant-numeric:tabular-nums; color:var(--accent-dark); font-weight:900; font-size:16px; }
+      .ctl .hint{ font-size:12.5px; color:var(--ink2); margin:2px 0 0; }
+      input[type="range"]{ width:100%; accent-color:var(--accent); height:36px; margin:0; }
+      .chips{ display:flex; gap:6px; flex-wrap:wrap; margin-top:2px; }
+      .chips button{ min-height:38px; padding:4px 14px; font-size:13.5px; border-radius:999px; }
+      .chips button.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+      .seg{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+      .seg button{ min-height:44px; font-size:13.5px; padding:6px 4px; }
+      .seg button.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+      .read-btn{ width:100%; margin-top:8px; min-height:44px; font:inherit; font-weight:700; cursor:pointer; border-radius:10px; border:1px dashed var(--accent); background:var(--accent-soft); color:var(--ink); }
+      .read-info{ font-size:13px; background:var(--accent-soft); border-radius:10px; padding:9px 12px; margin-top:10px; }
+      .read-info b{ font-variant-numeric:tabular-nums; }
+
+      /* stats */
+      .stat-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:4px 0 6px; }
+      @media (max-width:480px){ .stat-grid{ grid-template-columns:repeat(2,1fr); } }
+      .stat{ background:var(--surface2); border-radius:10px; padding:10px 8px; text-align:center; }
+      .stat .v{ font-size:clamp(22px,4.6vw,30px); font-weight:900; font-variant-numeric:tabular-nums; line-height:1.15; }
+      .stat .v.red{ color:var(--red); }
+      .stat .k{ font-size:12px; color:var(--ink2); font-weight:700; }
+      .vs-line{ font-size:13.5px; margin:8px 0 0; }
+      .vs-line b{ font-variant-numeric:tabular-nums; }
+
+      .bars{ margin-top:6px; }
+      .bar-row{ display:grid; grid-template-columns:86px 1fr 52px; align-items:center; gap:10px; margin:7px 0; font-size:13.5px; }
+      .bar-row .name{ font-weight:700; }
+      .bar-track{ background:var(--surface2); border-radius:6px; height:16px; overflow:hidden; }
+      .bar-fill{ height:100%; width:0%; border-radius:6px; transition:width .35s ease; }
+      .bar-row .pct{ text-align:right; font-variant-numeric:tabular-nums; font-weight:700; }
+
+      .lower{ display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:18px; }
+      @media (max-width:860px){ .lower{ grid-template-columns:1fr; } }
+      .full{ margin-top:18px; }
+      .preset-row{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+      @media (max-width:640px){ .preset-row{ grid-template-columns:1fr; } }
+      .preset-row button{ text-align:left; min-height:64px; line-height:1.45; }
+      .preset-row button b{ display:block; font-size:15px; }
+      .preset-row button span{ font-size:12.5px; color:var(--ink2); font-weight:500; }
+      .preset-row button.on{ border-color:var(--accent); background:var(--accent-soft); }
+
+      .note{ font-size:13px; color:var(--ink2); }
+      .note p{ margin:0 0 8px; }
+      .note b{ color:var(--ink); }
+      footer{ margin-top:22px; font-size:12.5px; color:var(--ink2); }
+      footer a{ color:var(--accent-dark); }
+      .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+      @media (prefers-reduced-motion: reduce){
+        .bar-fill{ transition:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>パットは、<span class="hl">何メートルから</span>五分五分になるのか。</h1>
+      <p class="lead">距離と傾斜を選んで、実際に打ってみるシミュレーター。カップイン率、外したパットの内訳、残り距離まで——松山英樹のパット動画でおなじみの「数字で見るパット」を、自分の手で確かめられます。</p>
+      <div class="factchips" aria-label="ツアー平均の要点">
+        <span>0.9m（3フィート）で <b>99.4%</b></span>
+        <span>五分五分になる距離 <b>約2.5m</b></span>
+        <span>3mでも成功率 <b>41%</b></span>
+        <span>6mでは <b>15%</b></span>
+      </div>
+
+      <div class="layout">
+        <!-- ======== stage ======== -->
+        <section class="card stage" aria-label="グリーン">
+          <div class="stage-head">
+            <div class="dist">距離 <b id="headDist">3.0m</b></div>
+            <div class="touravg">この距離のツアー平均 <b id="headTour">42%</b> <span id="headTourNote">（補間による推計）</span></div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="green" width="640" height="760" aria-label="グリーンの俯瞰図。打ったパットの軌道と止まった位置が表示されます。"></canvas>
+          </div>
+          <div class="legend">
+            <span><i class="dot-in"></i>入った</span>
+            <span><i class="dot-long"></i>オーバー</span>
+            <span><i class="dot-short"></i>ショート</span>
+            <span><i class="dot-side"></i>左右に外れた</span>
+            <span>白い破線＝狙いと予想ライン</span>
+          </div>
+          <div class="actions">
+            <button type="button" class="primary" id="btnOne">パットを打つ</button>
+            <button type="button" id="btn10">10本打つ</button>
+            <button type="button" id="btn100">100本打つ</button>
+            <button type="button" class="ghost" id="btnReset">結果をリセット</button>
+          </div>
+          <p class="sr" aria-live="polite" id="liveSummary"></p>
+        </section>
+
+        <!-- ======== controls + stats ======== -->
+        <div>
+          <section class="card" aria-label="条件設定">
+            <h2>条件を決める</h2>
+            <p class="sub">条件を変えると、その場で集計はリセットされます。</p>
+
+            <div class="ctl">
+              <label for="rngDist">距離 <output id="outDist">3.0 m（約10フィート）</output></label>
+              <input type="range" id="rngDist" min="0.5" max="10" step="0.1" value="3" />
+              <div class="chips" id="distChips">
+                <button type="button" data-d="1">1m</button>
+                <button type="button" data-d="2">2m</button>
+                <button type="button" data-d="3" class="on">3m</button>
+                <button type="button" data-d="5">5m</button>
+                <button type="button" data-d="8">8m</button>
+              </div>
+            </div>
+
+            <div class="ctl">
+              <label for="rngLat">傾斜（横） <output id="outLat">まっすぐ</output></label>
+              <input type="range" id="rngLat" min="-1.5" max="1.5" step="0.1" value="0" />
+              <p class="hint">左端＝左へ曲がるライン、右端＝右へ曲がるライン。カップの横を狙わないと入りません。</p>
+            </div>
+
+            <div class="ctl">
+              <label for="rngAlong">傾斜（縦） <output id="outAlong">平ら</output></label>
+              <input type="range" id="rngAlong" min="-2" max="2" step="0.25" value="0" />
+              <p class="hint">下りはボールが止まりにくく、上りは届きにくくなります。</p>
+            </div>
+
+            <div class="ctl">
+              <label for="rngStimp">グリーンの速さ <output id="outStimp">10.5 フィート</output></label>
+              <input type="range" id="rngStimp" min="8" max="13" step="0.5" value="10.5" />
+              <p class="hint">スティンプメーターの値。トーナメントのグリーンは11前後が目安です。</p>
+            </div>
+
+            <div class="ctl">
+              <label>レベル</label>
+              <div class="seg" id="segLevel">
+                <button type="button" data-lv="pro" class="on">ツアープロ</button>
+                <button type="button" data-lv="ama1">上級アマ</button>
+                <button type="button" data-lv="ama2">平均アマ</button>
+              </div>
+              <p class="hint">方向・距離感・ライン読みのばらつきの大きさが変わります。</p>
+            </div>
+
+            <div class="ctl">
+              <label for="rngAim">狙い（カップ中心から） <output id="outAim">0 cm</output></label>
+              <input type="range" id="rngAim" min="-80" max="80" step="1" value="0" />
+              <button type="button" class="read-btn" id="btnRead">ラインを読む（最適な狙いをセット）</button>
+              <div class="read-info" id="readInfo">読みを計算中…</div>
+            </div>
+
+            <div class="ctl">
+              <label for="rngPace">打ちの強さ <output id="outPace">カップを40cm過ぎる強さ</output></label>
+              <input type="range" id="rngPace" min="-10" max="100" step="5" value="40" />
+              <p class="hint">外れたときにカップをどれだけ過ぎるか。強すぎると傾斜で大きく曲がり、速すぎてカップに蹴られます。</p>
+            </div>
+          </section>
+
+          <section class="card" style="margin-top:18px" aria-label="結果">
+            <h2>結果</h2>
+            <div class="stat-grid">
+              <div class="stat"><div class="v" id="stTry">0</div><div class="k">打った本数</div></div>
+              <div class="stat"><div class="v red" id="stIn">0</div><div class="k">カップイン</div></div>
+              <div class="stat"><div class="v red" id="stRate">—</div><div class="k">成功率</div></div>
+              <div class="stat"><div class="v" id="stLeft">—</div><div class="k">外したときの平均残り</div></div>
+            </div>
+            <p class="vs-line" id="vsLine">まだ打っていません。まずは1本打ってみてください。</p>
+          </section>
+        </div>
+      </div>
+
+      <div class="lower">
+        <section class="card" aria-label="外し方の内訳">
+          <h2>外したパットの内訳</h2>
+          <p class="sub">届かなかったのか、行き過ぎたのか、左右どちらに外れたのか。プロの外し方にも型があります。</p>
+          <div class="bars">
+            <div class="bar-row"><span class="name">ショート</span><div class="bar-track"><div class="bar-fill" id="barShort" style="background:var(--blue)"></div></div><span class="pct" id="pctShort">—</span></div>
+            <div class="bar-row"><span class="name">オーバー</span><div class="bar-track"><div class="bar-fill" id="barLong" style="background:var(--amber)"></div></div><span class="pct" id="pctLong">—</span></div>
+            <div class="bar-row"><span class="name">左に外れた</span><div class="bar-track"><div class="bar-fill" id="barLeft" style="background:#8a9a8e"></div></div><span class="pct" id="pctLeft">—</span></div>
+            <div class="bar-row"><span class="name">右に外れた</span><div class="bar-track"><div class="bar-fill" id="barRight" style="background:#8a9a8e"></div></div><span class="pct" id="pctRight">—</span></div>
+          </div>
+          <p class="note" id="missNote">外したパットがたまると、ここに傾向が出ます。</p>
+        </section>
+
+        <section class="card" aria-label="お題プリセット">
+          <h2>お題で打つ</h2>
+          <p class="sub">動画で見たあの場面を、条件に置き換えたプリセットです。</p>
+          <div class="preset-row">
+            <button type="button" data-preset="never"><b>絶対に外さない距離</b><span>1.0m・平ら・ツアープロ。100本打って何本外れるか。</span></button>
+            <button type="button" data-preset="downhill"><b>下りのスライスライン</b><span>3.0m・右に曲がる＋下り＋速いグリーン。読みが試されます。</span></button>
+            <button type="button" data-preset="long"><b>8mの寄せ勝負</b><span>入れるより「残り何cmに寄せられるか」。平均残りで勝負。</span></button>
+          </div>
+        </section>
+      </div>
+
+      <section class="card full" aria-label="ツアー平均の成功率グラフ">
+        <h2>距離別・ツアー平均の成功率</h2>
+        <p class="sub">PGAツアーの実測データ（ShotLink）。距離が2倍になっても成功率は半分どころではなく、2mを過ぎると急カーブで落ちていきます。赤い棒が、いま選んでいる距離にいちばん近い区分です。</p>
+        <div id="chart"></div>
+        <p class="note">8フィート（約2.4m）で52.9%、9フィート（約2.7m）で46.4%——五分五分になる境界は約2.5mです。0.9mでも99.4%止まりで「絶対」はなく、ツアープロでも3mは10本に6本外します。</p>
+      </section>
+
+      <section class="card full note" aria-label="シミュレーションの仕組み">
+        <h2 style="font-size:15px">シミュレーションの仕組み</h2>
+        <p>ボールの転がりは、グリーンの摩擦（速さから換算）、横と縦の傾斜による加速、カップの縁で跳ね返る条件を入れた単純化モデルで計算しています。打ち出しの方向・強さ・ライン読みには、レベルごとに実測の成功率へ近づくよう調整したばらつきを与えています。</p>
+        <p>そのため結果は「平らで一定の傾斜のグリーン」という理想条件での目安です。実際のグリーンは芝目や小さな凹凸でさらに外れます。ツアー平均の数字との差が、その分だと考えてください。</p>
+      </section>
+
+      <footer>
+        データ出典：距離別の成功率はPGAツアー ShotLinkに基づく集計（<a href="https://golf.com/instruction/putting/pga-tour-putting-make-percentages-distance/" target="_blank" rel="noopener">GOLF.com</a>掲載値で統一）。別の大規模集計（<a href="https://www.propgolf.app/blog/how-often-pga-tour-pros-make-putts" target="_blank" rel="noopener">PropGolf、追跡パット1,034,466本</a>）でも3フィート99.1%・10フィート39.5%と近い値です。図解スポーツのシミュレーター第1弾。
+      </footer>
+    </div>
+
+    <script>
+    (function(){
+      "use strict";
+      var G = 9.81, HOLE_R = 0.054, BALL_R = 0.0214, FT = 0.3048;
+      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* ---- tour reference data: [feet, make%] (PGA Tour ShotLink) ---- */
+      var TOUR = [
+        [3,99.4],[4,91.4],[5,80.7],[6,70.2],[7,60.6],[8,52.9],
+        [9,46.4],[10,41.3],[15,23],[20,15],[30,7]
+      ];
+      /* ---- interpolation table for the "tour average at this distance" display ----
+         Published points 3–10 ft, then the published ranges at their midpoints
+         (11–15 ft -> 13, 15–20 ft -> 17.5, 20–25 ft -> 22.5, 25 ft+ -> 27.5).
+         Linear interpolation in feet; below 3 ft there is no data (null). */
+      var TOUR_REF = [
+        [3,99.4],[4,91.4],[5,80.7],[6,70.2],[7,60.6],[8,52.9],
+        [9,46.4],[10,41.3],[13,30.1],[17.5,18.3],[22.5,12.5],[27.5,5.5]
+      ];
+      function tourAvg(distM){
+        var f = distM / FT, i;
+        if (f < 3) return null;
+        if (f <= TOUR_REF[0][0]) return TOUR_REF[0][1];
+        for (i=1;i<TOUR_REF.length;i++){
+          if (f <= TOUR_REF[i][0]){
+            var a = TOUR_REF[i-1], b = TOUR_REF[i];
+            return a[1] + (b[1]-a[1]) * (f-a[0]) / (b[0]-a[0]);
+          }
+        }
+        return TOUR_REF[TOUR_REF.length-1][1];
+      }
+
+      /* ---- levels: dispersion sigmas ---- */
+      var LEVELS = {
+        pro:  { ang:0.94, read:1.9, spd:5.2,  name:"ツアープロ" },
+        ama1: { ang:1.2, read:3.0, spd:6.5,  name:"上級アマ" },
+        ama2: { ang:2.0, read:5.0, spd:10.5, name:"平均アマ" }
+      };
+
+      var S = { dist:3.0, lat:0, along:0, stimp:10.5, level:"pro", aim:0, pace:40 };
+      var results = [];   /* {holed, x, y, cls} */
+      var busy = false;
+
+      function randn(){
+        var u=0,v=0;
+        while(!u) u=Math.random();
+        while(!v) v=Math.random();
+        return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+      }
+      function friction(){ /* decel m/s^2 from stimp: ball launched at 1.83 m/s rolls stimp distance */
+        var s = S.stimp * FT;
+        return (1.83*1.83) / (2*s);
+      }
+      function effDecel(){
+        return Math.max(0.12, friction() + G * (S.along/100));
+      }
+
+      /* ---- core physics: returns {holed, fx, fy, path:[[x,y],...]} ---- */
+      function simulate(aimCm, paceCm, disperse, noCapture){
+        var D = S.dist, lv = LEVELS[S.level];
+        var aimM = aimCm/100;
+        if (disperse) aimM += randn() * (lv.read * D) / 100;
+        var dirx = aimM, diry = D;
+        var dl = Math.sqrt(dirx*dirx + diry*diry);
+        var ux = dirx/dl, uy = diry/dl;
+        if (disperse){
+          var th = randn() * lv.ang * Math.PI/180;
+          var c = Math.cos(th), s2 = Math.sin(th);
+          var nx = ux*c - uy*s2, ny = ux*s2 + uy*c;
+          ux = nx; uy = ny;
+        }
+        var target = Math.sqrt(D*D + aimM*aimM) + paceCm/100;
+        var v0 = Math.sqrt(2 * effDecel() * Math.max(0.05, target));
+        if (disperse) v0 *= (1 + randn() * lv.spd / 100);
+        var px=0, py=0, vx=ux*v0, vy=uy*v0;
+        var aF = friction();
+        var gx = G * (S.lat/100), gy = -G * (S.along/100);
+        var dt = 1/240, t=0, path=[[0,0]], holed=false;
+        var steps=0, maxSteps=240*25;
+        while (steps++ < maxSteps){
+          vx += gx*dt; vy += gy*dt;
+          var sp = Math.sqrt(vx*vx+vy*vy);
+          if (sp <= 0){
+            vx=0; vy=0; break;
+          }
+          var nsp = sp - aF*dt;
+          if (nsp <= 0.02){
+            /* roll to a stop within this step */
+            var frac = sp / aF;
+            px += vx/sp * 0.5*sp*frac; py += vy/sp * 0.5*sp*frac;
+            vx=0; vy=0; path.push([px,py]); break;
+          }
+          vx *= nsp/sp; vy *= nsp/sp;
+          px += vx*dt; py += vy*dt;
+          t += dt;
+          /* hole capture */
+          var dx = px, dy = py - D;
+          var dh = Math.sqrt(dx*dx + dy*dy);
+          if (dh < HOLE_R && !noCapture){
+            var capV = 1.5 * (1 - 0.55 * (dh/HOLE_R));
+            if (nsp < capV){ holed = true; px=0; py=D; path.push([0,D]); break; }
+          }
+          if (steps % 4 === 0) path.push([px,py]);
+          if (py > D + 3.5 || Math.abs(px) > 6) { path.push([px,py]); break; }
+        }
+        path.push([px,py]);
+        return { holed:holed, fx:px, fy:py, path:path };
+      }
+
+      /* crossing x at y = D for a no-dispersion putt (for read info / solver) */
+      function crossX(aimCm, paceCm){
+        var r = simulate(aimCm, paceCm, false, true), p = r.path, D = S.dist, i;
+        if (r.holed) return 0;
+        for (i=1;i<p.length;i++){
+          if (p[i-1][1] <= D && p[i][1] >= D && p[i][1] > p[i-1][1]){
+            var f = (D - p[i-1][1]) / (p[i][1] - p[i-1][1]);
+            return p[i-1][0] + f*(p[i][0]-p[i-1][0]);
+          }
+        }
+        return p[p.length-1][0];
+      }
+      function solveAim(){
+        var lo=-250, hi=250, i, mid;
+        var flo = crossX(lo, S.pace);
+        for (i=0;i<30;i++){
+          mid = (lo+hi)/2;
+          var fm = crossX(mid, S.pace);
+          if ((fm>0) === (flo>0)) { lo=mid; flo=fm; } else { hi=mid; }
+        }
+        return (lo+hi)/2;
+      }
+
+      function classify(r){
+        if (r.holed) return "in";
+        if (r.fy < S.dist - 0.10) return "short";
+        if (r.fy > S.dist + 0.35) return "long";
+        return r.fx < 0 ? "left" : "right";
+      }
+
+      /* ================= canvas ================= */
+      var cv = document.getElementById("green");
+      var ctx = cv.getContext("2d");
+      var view = { x0:0, y0:0, scale:50, w:0, h:0 };
+      function computeView(){
+        var dpr = window.devicePixelRatio || 1;
+        var cssW = cv.clientWidth;
+        var cssH = cssW * 1.1875;
+        cv.width = Math.round(cssW*dpr); cv.height = Math.round(cssH*dpr);
+        cv.style.height = cssH + "px";
+        var spanY = Math.max(3.4, S.dist + 2.1);
+        var scale = (cssH*dpr) / spanY;
+        var xHalf = Math.max(1.05, (cssW*dpr/2) / scale * 0.98);
+        view = { scale:scale, cx:(cssW*dpr)/2, top:cssH*dpr - 0.85*scale, w:cssW*dpr, h:cssH*dpr, xHalf:xHalf };
+      }
+      function W2P(x,y){ return [view.cx + x*view.scale, view.top - y*view.scale]; }
+
+      var anim = null; /* {path, start} */
+      function draw(ballPos, trail){
+        computeViewIfNeeded();
+        var w=view.w, h=view.h, i, p;
+        /* green base */
+        ctx.fillStyle = "#2e7d3b";
+        ctx.fillRect(0,0,w,h);
+        /* mowing stripes: 1m bands */
+        var yTopWorld = view.top / view.scale;
+        var band = Math.floor(yTopWorld);
+        for (i=0;i<band+3;i++){
+          if (i%2===0){
+            ctx.fillStyle = "#46a354";
+          } else {
+            ctx.fillStyle = "#3c9950";
+          }
+          var yPx = view.top - i*view.scale;
+          ctx.fillRect(0, yPx - view.scale, w, view.scale+1);
+        }
+        /* fringe border */
+        ctx.strokeStyle = "rgba(20,60,28,.55)";
+        ctx.lineWidth = Math.max(6, view.scale*0.16);
+        ctx.strokeRect(0,0,w,h);
+        /* metre grid + labels */
+        ctx.strokeStyle = "rgba(255,255,255,.16)";
+        ctx.fillStyle = "rgba(255,255,255,.75)";
+        ctx.lineWidth = 1;
+        ctx.font = "600 " + Math.max(10, view.scale*0.26) + "px 'Noto Sans JP', sans-serif";
+        ctx.textAlign = "left";
+        for (i=1;i<=Math.ceil(S.dist)+1;i++){
+          var gy = view.top - i*view.scale;
+          if (gy < 4 || gy > h-4) continue;
+          ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(w,gy); ctx.stroke();
+          ctx.fillText(i + "m", 8, gy - 4);
+        }
+        /* predicted line for current aim (no dispersion) */
+        var pred = simulate(S.aim, S.pace, false);
+        ctx.strokeStyle = "rgba(255,255,255,.85)";
+        ctx.lineWidth = Math.max(1.4, view.scale*0.035);
+        ctx.setLineDash([view.scale*0.14, view.scale*0.1]);
+        ctx.beginPath();
+        for (i=0;i<pred.path.length;i++){
+          p = W2P(pred.path[i][0], pred.path[i][1]);
+          if (i===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        /* aim point marker */
+        var ap = W2P(S.aim/100, S.dist);
+        ctx.strokeStyle = "rgba(255,255,255,.9)";
+        ctx.lineWidth = 1.6;
+        var ar = view.scale*0.11;
+        ctx.beginPath();
+        ctx.moveTo(ap[0]-ar, ap[1]); ctx.lineTo(ap[0]+ar, ap[1]);
+        ctx.moveTo(ap[0], ap[1]-ar); ctx.lineTo(ap[0], ap[1]+ar);
+        ctx.stroke();
+        /* finish dots */
+        for (i=0;i<results.length;i++){
+          var r = results[i];
+          p = W2P(r.x, r.y);
+          ctx.fillStyle = r.cls==="in" ? "#e5322d" : r.cls==="long" ? "#f2a007" : r.cls==="short" ? "#57a8e8" : "rgba(240,244,240,.92)";
+          ctx.beginPath();
+          ctx.arc(p[0], p[1], Math.max(3, view.scale*0.055), 0, Math.PI*2);
+          ctx.fill();
+        }
+        /* hole */
+        var hp = W2P(0, S.dist);
+        ctx.fillStyle = "rgba(0,0,0,.28)";
+        ctx.beginPath(); ctx.arc(hp[0], hp[1]+2, HOLE_R*view.scale*1.25, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#fdfdf8";
+        ctx.beginPath(); ctx.arc(hp[0], hp[1], HOLE_R*view.scale*1.18, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "#101408";
+        ctx.beginPath(); ctx.arc(hp[0], hp[1], HOLE_R*view.scale, 0, Math.PI*2); ctx.fill();
+        /* start position marker */
+        var bp = W2P(0,0);
+        ctx.fillStyle = "rgba(255,255,255,.65)";
+        ctx.beginPath(); ctx.arc(bp[0], bp[1], BALL_R*view.scale*1.5, 0, Math.PI*2); ctx.fill();
+        /* animated trail + ball */
+        if (trail && trail.length>1){
+          ctx.strokeStyle = "rgba(255,255,255,.55)";
+          ctx.lineWidth = Math.max(1.2, view.scale*0.03);
+          ctx.beginPath();
+          for (i=0;i<trail.length;i++){
+            p = W2P(trail[i][0], trail[i][1]);
+            if (i===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+          }
+          ctx.stroke();
+        }
+        if (ballPos){
+          p = W2P(ballPos[0], ballPos[1]);
+          var br = BALL_R*view.scale * (ballPos[2]||1);
+          ctx.fillStyle = "rgba(0,0,0,.3)";
+          ctx.beginPath(); ctx.arc(p[0]+2, p[1]+3, br, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(p[0], p[1], br, 0, Math.PI*2); ctx.fill();
+          ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth=1; ctx.stroke();
+        }
+      }
+      var viewDirty = true;
+      function computeViewIfNeeded(){ if (viewDirty){ computeView(); viewDirty=false; } }
+      window.addEventListener("resize", function(){ viewDirty=true; draw(anim? null : [0,0,1], null); });
+
+      /* ================= stats ================= */
+      var $ = function(id){ return document.getElementById(id); };
+      function fmtDist(m){
+        if (m >= 1) return m.toFixed(2).replace(/0$/,"") + " m";
+        return Math.round(m*100) + " cm";
+      }
+      function updateStats(){
+        var n = results.length, i, inn=0, missLeft=0;
+        var cnt = { short:0, long:0, left:0, right:0 };
+        for (i=0;i<n;i++){
+          var r = results[i];
+          if (r.holed) inn++;
+          else {
+            cnt[r.cls]++;
+            missLeft += Math.sqrt(r.x*r.x + (r.y-S.dist)*(r.y-S.dist));
+          }
+        }
+        var misses = n - inn;
+        $("stTry").textContent = n;
+        $("stIn").textContent = inn;
+        $("stRate").textContent = n ? Math.round(inn/n*100) + "%" : "—";
+        $("stLeft").textContent = misses ? fmtDist(missLeft/misses) : "—";
+        var ta = tourAvg(S.dist);
+        if (n >= 10){
+          var mine = inn/n*100;
+          if (ta === null){
+            $("vsLine").innerHTML = "あなたのシミュレーションは <b>" + Math.round(mine) + "%</b>。この距離はツアー平均のデータ範囲外（3フィート未満）です。";
+          } else {
+            var diff = mine - ta;
+            $("vsLine").innerHTML = "ツアー平均はこの距離で <b>" + Math.round(ta) + "%</b>（補間による推計）。あなたのシミュレーションは <b>" +
+              Math.round(mine) + "%</b>（" + (Math.abs(diff) < 3 ? "ほぼ互角" : diff > 0 ? "ツアー平均より上" : "ツアー平均より下") + "）。";
+          }
+        } else if (n > 0){
+          $("vsLine").innerHTML = ta === null
+            ? "この距離はツアー平均のデータ範囲外（3フィート未満）です。"
+            : "ツアー平均はこの距離で <b>" + Math.round(ta) + "%</b>（補間による推計）。10本以上打つと比べられます。";
+        } else {
+          $("vsLine").textContent = "まだ打っていません。まずは1本打ってみてください。";
+        }
+        function bar(id, pid, c){
+          var pct = misses ? Math.round(c/misses*100) : 0;
+          $(id).style.width = (misses ? pct : 0) + "%";
+          $(pid).textContent = misses ? pct + "%" : "—";
+        }
+        bar("barShort","pctShort",cnt.short);
+        bar("barLong","pctLong",cnt.long);
+        bar("barLeft","pctLeft",cnt.left);
+        bar("barRight","pctRight",cnt.right);
+        if (!misses){
+          $("missNote").textContent = n ? "まだ1本も外していません。" : "外したパットがたまると、ここに傾向が出ます。";
+        } else {
+          var worst = "short", wk = "ショート";
+          if (cnt.long > cnt[worst]) { worst="long"; wk="オーバー"; }
+          if (cnt.left > cnt[worst]) { worst="left"; wk="左への外し"; }
+          if (cnt.right > cnt[worst]) { worst="right"; wk="右への外し"; }
+          var msg = {
+            short:"いちばん多いのはショート。届かなければ絶対に入りません——強さの目安を少し上げるのが先です。",
+            long:"いちばん多いのはオーバー。強すぎるパットは傾斜で曲がり幅が増え、カップにも蹴られやすくなります。",
+            left:"いちばん多いのは左への外し。傾斜の読みか、打ち出しの方向が左に寄っています。",
+            right:"いちばん多いのは右への外し。傾斜の読みか、打ち出しの方向が右に寄っています。"
+          };
+          $("missNote").textContent = msg[worst];
+        }
+        $("liveSummary").textContent = n ? (n + "本中" + inn + "本カップイン、成功率" + Math.round(inn/n*100) + "%") : "";
+      }
+
+      /* ================= read info ================= */
+      function updateReadInfo(){
+        var cx = crossX(0, S.pace);
+        var sa = solveAim();
+        var txt;
+        if (Math.abs(cx) < 0.02 && Math.abs(sa) < 2){
+          txt = "この条件では<b>まっすぐ打てばカップに向かいます</b>。外れる理由は方向と距離感のばらつきだけです。";
+        } else {
+          var sideMiss = cx > 0 ? "右" : "左";
+          var sideAim = sa > 0 ? "右" : "左";
+          txt = "まっすぐ打つと、カップの<b>" + sideMiss + "に約" + Math.abs(Math.round(cx*100)) + "cm</b>外れます。" +
+                "入れるにはカップの<b>" + sideAim + " " + Math.abs(sa).toFixed(0) + "cm</b>を狙うのが読みです。";
+        }
+        $("readInfo").innerHTML = txt;
+        return sa;
+      }
+
+      /* ================= controls ================= */
+      function refreshHeads(){
+        $("headDist").textContent = S.dist.toFixed(1) + "m";
+        var taHead = tourAvg(S.dist);
+        if (taHead === null){
+          $("headTour").textContent = "—";
+          $("headTourNote").textContent = "データ範囲外";
+        } else {
+          $("headTour").textContent = Math.round(taHead) + "%";
+          $("headTourNote").textContent = "（補間による推計）";
+        }
+        $("outDist").textContent = S.dist.toFixed(1) + " m（約" + Math.round(S.dist/FT) + "フィート）";
+        $("outLat").textContent = S.lat === 0 ? "まっすぐ" : (S.lat > 0 ? "右へ曲がる " + S.lat.toFixed(1) + "%" : "左へ曲がる " + Math.abs(S.lat).toFixed(1) + "%");
+        $("outAlong").textContent = S.along === 0 ? "平ら" : (S.along > 0 ? "上り " + S.along.toFixed(2).replace(/0$/,"") + "%" : "下り " + Math.abs(S.along).toFixed(2).replace(/0$/,"") + "%");
+        $("outStimp").textContent = S.stimp.toFixed(1) + " フィート";
+        $("outAim").textContent = (S.aim > 0 ? "右 " : S.aim < 0 ? "左 " : "") + Math.abs(S.aim) + " cm";
+        $("outPace").textContent = S.pace < 0 ? "カップ手前で止まる強さ" : "カップを" + S.pace + "cm過ぎる強さ";
+        var chips = $("distChips").children, i;
+        for (i=0;i<chips.length;i++){
+          chips[i].classList.toggle("on", Math.abs(parseFloat(chips[i].getAttribute("data-d")) - S.dist) < 0.05);
+        }
+        highlightChart();
+      }
+      function conditionsChanged(){
+        results = [];
+        anim = null;
+        viewDirty = true;
+        refreshHeads();
+        updateReadInfo();
+        updateStats();
+        draw([0,0,1], null);
+      }
+      $("rngDist").addEventListener("input", function(){ S.dist = parseFloat(this.value); conditionsChanged(); });
+      $("rngLat").addEventListener("input", function(){ S.lat = parseFloat(this.value); conditionsChanged(); });
+      $("rngAlong").addEventListener("input", function(){ S.along = parseFloat(this.value); conditionsChanged(); });
+      $("rngStimp").addEventListener("input", function(){ S.stimp = parseFloat(this.value); conditionsChanged(); });
+      $("rngAim").addEventListener("input", function(){
+        S.aim = parseFloat(this.value);
+        refreshHeads(); viewDirty = true; draw([0,0,1], null);
+      });
+      $("rngPace").addEventListener("input", function(){
+        S.pace = parseFloat(this.value);
+        refreshHeads(); updateReadInfo(); viewDirty = true; draw([0,0,1], null);
+      });
+      $("distChips").addEventListener("click", function(e){
+        var b = e.target.closest("button"); if (!b) return;
+        S.dist = parseFloat(b.getAttribute("data-d"));
+        $("rngDist").value = S.dist;
+        conditionsChanged();
+      });
+      $("segLevel").addEventListener("click", function(e){
+        var b = e.target.closest("button"); if (!b) return;
+        S.level = b.getAttribute("data-lv");
+        var kids = this.children, i;
+        for (i=0;i<kids.length;i++) kids[i].classList.toggle("on", kids[i]===b);
+        conditionsChanged();
+      });
+      $("btnRead").addEventListener("click", function(){
+        var sa = solveAim();
+        S.aim = Math.round(sa);
+        $("rngAim").value = S.aim;
+        refreshHeads(); viewDirty = true; draw([0,0,1], null);
+      });
+
+      /* presets */
+      var PRESETS = {
+        never:    { dist:1.0, lat:0,    along:0, stimp:10.5, level:"pro",  pace:40 },
+        downhill: { dist:3.0, lat:1.0,  along:-1, stimp:11.5, level:"pro", pace:40 },
+        long:     { dist:8.0, lat:-0.6, along:0, stimp:10.0, level:"pro",  pace:40 }
+      };
+      document.querySelectorAll("[data-preset]").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          var pr = PRESETS[btn.getAttribute("data-preset")];
+          S.dist=pr.dist; S.lat=pr.lat; S.along=pr.along; S.stimp=pr.stimp; S.level=pr.level; S.pace=pr.pace; S.aim=0;
+          $("rngDist").value=pr.dist; $("rngLat").value=pr.lat; $("rngAlong").value=pr.along;
+          $("rngStimp").value=pr.stimp; $("rngPace").value=pr.pace; $("rngAim").value=0;
+          var kids = $("segLevel").children, i;
+          for (i=0;i<kids.length;i++) kids[i].classList.toggle("on", kids[i].getAttribute("data-lv")===pr.level);
+          document.querySelectorAll("[data-preset]").forEach(function(b){ b.classList.toggle("on", b===btn); });
+          conditionsChanged();
+        });
+      });
+
+      /* ================= hitting ================= */
+      function setBusy(b){
+        busy = b;
+        $("btnOne").disabled = b; $("btn10").disabled = b; $("btn100").disabled = b; $("btnReset").disabled = b;
+      }
+      function recordResult(r){
+        results.push({ holed:r.holed, x:r.fx, y:r.fy, cls:classify(r) });
+        updateStats();
+      }
+      function animatePutt(r, done){
+        if (reduced || !r.path || r.path.length < 2){
+          recordResult(r); draw([0,0,1], null); done && done(); return;
+        }
+        /* estimate duration from path length & physics: replay at real time.
+           path points were recorded every 4 steps of dt=1/240 -> 60fps points */
+        var pts = r.path, idx = 0, last = performance.now(), acc = 0;
+        var stepMs = 1000/60;
+        setBusy(true);
+        function frame(now){
+          acc += now - last; last = now;
+          var adv = Math.floor(acc / stepMs);
+          if (adv > 0){ idx += adv; acc -= adv*stepMs; }
+          if (idx >= pts.length - 1){
+            recordResult(r);
+            draw(r.holed ? null : [0,0,1], null);
+            if (r.holed) draw([0,0,1], null);
+            setBusy(false);
+            done && done();
+            return;
+          }
+          var trail = pts.slice(0, idx+1);
+          var pos = pts[idx];
+          draw([pos[0], pos[1], 1], trail);
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+      function hitOne(){
+        if (busy) return;
+        var r = simulate(S.aim, S.pace, true);
+        animatePutt(r, null);
+      }
+      function hitBatch(n){
+        if (busy) return;
+        setBusy(true);
+        var i = 0;
+        var chunk = Math.max(1, Math.floor(n/12));
+        function step(){
+          var j;
+          for (j=0;j<chunk && i<n;j++,i++){
+            recordResult(simulate(S.aim, S.pace, true));
+          }
+          draw([0,0,1], null);
+          if (i < n) setTimeout(step, 40);
+          else setBusy(false);
+        }
+        step();
+      }
+      $("btnOne").addEventListener("click", hitOne);
+      $("btn10").addEventListener("click", function(){ hitBatch(10); });
+      $("btn100").addEventListener("click", function(){ hitBatch(100); });
+      $("btnReset").addEventListener("click", function(){
+        if (busy) return;
+        results = []; updateStats(); draw([0,0,1], null);
+      });
+
+      /* ================= chart ================= */
+      var chartBars = [];
+      function buildChart(){
+        var W=720, H=230, base=190, top=18, maxV=100;
+        var plotX=20, plotW=W-40;
+        var bw = plotW / TOUR.length;
+        var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="距離別ツアー平均成功率の棒グラフ" style="display:block">';
+        /* 50% line */
+        var y50 = base - (50/maxV)*(base-top);
+        svg += '<line x1="0" y1="' + y50 + '" x2="' + W + '" y2="' + y50 + '" stroke="#d92b2b" stroke-width="1.4" stroke-dasharray="6 4"/>';
+        svg += '<text x="' + (W-4) + '" y="' + (y50-6) + '" text-anchor="end" font-size="12" fill="#d92b2b" font-weight="700">50%</text>';
+        TOUR.forEach(function(d, i){
+          var bh = (d[1]/maxV)*(base-top);
+          var x = plotX + i*bw + bw*0.18, w = bw*0.64;
+          chartBars.push({ i:i, ft:d[0] });
+          svg += '<rect class="cbar" data-ft="' + d[0] + '" x="' + x + '" y="' + (base-bh) + '" width="' + w + '" height="' + bh + '" rx="3" fill="#9dbfa4"/>';
+          svg += '<text x="' + (x+w/2) + '" y="' + (base-bh-6) + '" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">' + d[1] + '%</text>';
+          var m = (d[0]*FT).toFixed(1).replace(/\.0$/,"");
+          svg += '<text x="' + (x+w/2) + '" y="' + (base+18) + '" text-anchor="middle" font-size="12.5" fill="currentColor">' + m + 'm</text>';
+          svg += '<text x="' + (x+w/2) + '" y="' + (base+34) + '" text-anchor="middle" font-size="10.5" opacity=".65" fill="currentColor">' + d[0] + 'ft</text>';
+        });
+        svg += '<line x1="0" y1="' + base + '" x2="' + W + '" y2="' + base + '" stroke="currentColor" stroke-width="1" opacity=".35"/>';
+        svg += '</svg>';
+        $("chart").innerHTML = svg;
+      }
+      function highlightChart(){
+        var f = S.dist / FT, best = TOUR[0][0], bd = 1e9, i;
+        for (i=0;i<TOUR.length;i++){
+          var d = Math.abs(Math.log(TOUR[i][0]) - Math.log(f));
+          if (d < bd){ bd = d; best = TOUR[i][0]; }
+        }
+        var rects = document.querySelectorAll(".cbar");
+        rects.forEach(function(r){
+          var on = parseFloat(r.getAttribute("data-ft")) === best;
+          r.setAttribute("fill", on ? "#d92b2b" : "#9dbfa4");
+        });
+      }
+
+      /* ================= init ================= */
+      buildChart();
+      refreshHeads();
+      updateReadInfo();
+      updateStats();
+      viewDirty = true;
+      draw([0,0,1], null);
+    })();
+    </script>
+  </body>
+</html>
